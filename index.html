@@ -1,0 +1,1919 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8">
+        <meta http-equiv="X-UA-Compatible" content="IE=edge">
+        <meta name="viewport" content="initial-scale=1,user-scalable=no,maximum-scale=1,width=device-width">
+        <meta name="mobile-web-app-capable" content="yes">
+        <meta name="apple-mobile-web-app-capable" content="yes">
+        <link rel="stylesheet" href="css/leaflet.css">
+        <link rel="stylesheet" href="css/L.Control.Layers.Tree.css">
+        <link rel="stylesheet" href="css/L.Control.Locate.min.css">
+        <link rel="stylesheet" href="css/qgis2web.css">
+        <link rel="stylesheet" href="css/fontawesome-all.min.css">
+        <link rel="stylesheet" href="css/filter.css">
+<link rel="stylesheet" href="css/nouislider.min.css">
+        <link rel="stylesheet" href="css/leaflet.photon.css">
+        <link rel="stylesheet" href="css/leaflet-measure.css">
+        <style>
+        #map {
+            width: 857px;
+            height: 723px;
+        }
+        </style>
+        <title></title>
+    </head>
+    <body>
+        <div id="map">
+        </div>
+        <script src="js/qgis2web_expressions.js"></script>
+        <script src="js/leaflet.js"></script>
+        <script src="js/L.Control.Layers.Tree.min.js"></script>
+        <script src="js/L.Control.Locate.min.js"></script>
+        <script src="js/leaflet.rotatedMarker.js"></script>
+        <script src="js/leaflet.pattern.js"></script>
+        <script src="js/leaflet-hash.js"></script>
+        <script src="js/Autolinker.min.js"></script>
+        <script src="js/rbush.min.js"></script>
+        <script src="js/labelgun.min.js"></script>
+        <script src="js/labels.js"></script>
+        <script src="js/leaflet.photon.js"></script>
+        <script src="js/leaflet-measure.js"></script>
+        <script src="js/tailDT.js"></script>
+<script src="js/nouislider.min.js"></script>
+<script src="js/wNumb.js"></script>
+        <script src="data/Localit_secteur_0.js"></script>
+        <script src="data/Route_1.js"></script>
+        <script src="data/Secteur_2.js"></script>
+        <script>
+        var highlightLayer;
+        function highlightFeature(e) {
+            highlightLayer = e.target;
+
+            if (e.target.feature.geometry.type === 'LineString' || e.target.feature.geometry.type === 'MultiLineString') {
+              highlightLayer.setStyle({
+                color: 'rgba(255, 255, 0, 1.00)',
+              });
+            } else {
+              highlightLayer.setStyle({
+                fillColor: 'rgba(255, 255, 0, 1.00)',
+                fillOpacity: 1
+              });
+            }
+            highlightLayer.openPopup();
+        }
+        var map = L.map('map', {
+            zoomControl:false, maxZoom:28, minZoom:1
+        }).fitBounds([[11.938968504455238,-2.0673007322645938],[12.702634698115773,-1.1478643766984442]]);
+        var hash = new L.Hash(map);
+        map.attributionControl.setPrefix('<a href="https://github.com/qgis2web/qgis2web" target="_blank">qgis2web</a> &middot; <a href="https://leafletjs.com" title="A JS library for interactive maps">Leaflet</a> &middot; <a href="https://qgis.org">QGIS</a>');
+        var autolinker = new Autolinker({truncate: {length: 30, location: 'smart'}});
+        // remove popup's row if "visible-with-data"
+        function removeEmptyRowsFromPopupContent(content, feature) {
+         var tempDiv = document.createElement('div');
+         tempDiv.innerHTML = content;
+         var rows = tempDiv.querySelectorAll('tr');
+         for (var i = 0; i < rows.length; i++) {
+             var td = rows[i].querySelector('td.visible-with-data');
+             var key = td ? td.id : '';
+             if (td && td.classList.contains('visible-with-data') && feature.properties[key] == null) {
+                 rows[i].parentNode.removeChild(rows[i]);
+             }
+         }
+         return tempDiv.innerHTML;
+        }
+        // modify popup if contains media
+        function addClassToPopupIfMedia(content, popup) {
+            var tempDiv = document.createElement('div');
+            tempDiv.innerHTML = content;
+            var imgTd = tempDiv.querySelector('td img');
+            if (imgTd) {
+                var src = imgTd.getAttribute('src');
+                if (/\.(jpg|jpeg|png|gif|bmp|webp|avif)$/i.test(src)) {
+                    popup._contentNode.classList.add('media');
+                    setTimeout(function() {
+                        popup.update();
+                    }, 10);
+                } else if (/\.(mp3|wav|ogg|aac)$/i.test(src)) {
+                    var audio = document.createElement('audio');
+                    audio.controls = true;
+                    audio.src = src;
+                    imgTd.parentNode.replaceChild(audio, imgTd);
+                    popup._contentNode.classList.add('media');
+                    setTimeout(function() {
+                        popup.setContent(tempDiv.innerHTML);
+                        popup.update();
+                    }, 10);
+                } else if (/\.(mp4|webm|ogg|mov)$/i.test(src)) {
+                    var video = document.createElement('video');
+                    video.controls = true;
+                    video.src = src;
+                    video.style.width = "400px";
+                    video.style.height = "300px";
+                    video.style.maxHeight = "60vh";
+                    video.style.maxWidth = "60vw";
+                    imgTd.parentNode.replaceChild(video, imgTd);
+                    popup._contentNode.classList.add('media');
+                    // Aggiorna il popup quando il video carica i metadati
+                    video.addEventListener('loadedmetadata', function() {
+                        popup.update();
+                    });
+                    setTimeout(function() {
+                        popup.setContent(tempDiv.innerHTML);
+                        popup.update();
+                    }, 10);
+                } else {
+                    popup._contentNode.classList.remove('media');
+                }
+            } else {
+                popup._contentNode.classList.remove('media');
+            }
+        }
+        var zoomControl = L.control.zoom({
+            position: 'topleft'
+        }).addTo(map);
+        L.control.locate({locateOptions: {maxZoom: 19}}).addTo(map);
+        var measureControl = new L.Control.Measure({
+            position: 'topleft',
+            primaryLengthUnit: 'meters',
+            secondaryLengthUnit: 'kilometers',
+            primaryAreaUnit: 'sqmeters',
+            secondaryAreaUnit: 'hectares'
+        });
+        measureControl.addTo(map);
+        document.getElementsByClassName('leaflet-control-measure-toggle')[0].innerHTML = '';
+        document.getElementsByClassName('leaflet-control-measure-toggle')[0].className += ' fas fa-ruler';
+        var bounds_group = new L.featureGroup([]);
+        function setBounds() {
+        }
+        function pop_Localit_secteur_0(feature, layer) {
+            layer.on({
+                mouseout: function(e) {
+                    for (var i in e.target._eventParents) {
+                        if (typeof e.target._eventParents[i].resetStyle === 'function') {
+                            e.target._eventParents[i].resetStyle(e.target);
+                        }
+                    }
+                    if (typeof layer.closePopup == 'function') {
+                        layer.closePopup();
+                    } else {
+                        layer.eachLayer(function(feature){
+                            feature.closePopup()
+                        });
+                    }
+                },
+                mouseover: highlightFeature,
+            });
+            var popupContent = '<table>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['OBJECTID'] !== null ? autolinker.link(String(feature.properties['OBJECTID']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['Nom'] !== null ? autolinker.link(String(feature.properties['Nom']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['Statut'] !== null ? autolinker.link(String(feature.properties['Statut']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['Nom_admin'] !== null ? autolinker.link(String(feature.properties['Nom_admin']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                </table>';
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+			layer.on('popupopen', function(e) {
+				addClassToPopupIfMedia(content, e.popup);
+			});
+			layer.bindPopup(content, { maxHeight: 400 });
+        }
+
+        function style_Localit_secteur_0_0() {
+            return {
+                pane: 'pane_Localit_secteur_0',
+                radius: 4.0,
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(229,182,54,1.0)',
+                interactive: true,
+            }
+        }
+        map.createPane('pane_Localit_secteur_0');
+        map.getPane('pane_Localit_secteur_0').style.zIndex = 400;
+        map.getPane('pane_Localit_secteur_0').style['mix-blend-mode'] = 'normal';
+        var layer_Localit_secteur_0 = new L.geoJson(json_Localit_secteur_0, {
+            attribution: '',
+            interactive: true,
+            dataVar: 'json_Localit_secteur_0',
+            layerName: 'layer_Localit_secteur_0',
+            pane: 'pane_Localit_secteur_0',
+            onEachFeature: pop_Localit_secteur_0,
+            pointToLayer: function (feature, latlng) {
+                var context = {
+                    feature: feature,
+                    variables: {}
+                };
+                return L.circleMarker(latlng, style_Localit_secteur_0_0(feature));
+            },
+        });
+        bounds_group.addLayer(layer_Localit_secteur_0);
+        map.addLayer(layer_Localit_secteur_0);
+        function pop_Route_1(feature, layer) {
+            layer.on({
+                mouseout: function(e) {
+                    for (var i in e.target._eventParents) {
+                        if (typeof e.target._eventParents[i].resetStyle === 'function') {
+                            e.target._eventParents[i].resetStyle(e.target);
+                        }
+                    }
+                    if (typeof layer.closePopup == 'function') {
+                        layer.closePopup();
+                    } else {
+                        layer.eachLayer(function(feature){
+                            feature.closePopup()
+                        });
+                    }
+                },
+                mouseover: highlightFeature,
+            });
+            var popupContent = '<table>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['Nom'] !== null ? autolinker.link(String(feature.properties['Nom']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['Cl_admin'] !== null ? autolinker.link(String(feature.properties['Cl_admin']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['Revetement'] !== null ? autolinker.link(String(feature.properties['Revetement']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['Praticab'] !== null ? autolinker.link(String(feature.properties['Praticab']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['Nb_chausse'] !== null ? autolinker.link(String(feature.properties['Nb_chausse']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                </table>';
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+			layer.on('popupopen', function(e) {
+				addClassToPopupIfMedia(content, e.popup);
+			});
+			layer.bindPopup(content, { maxHeight: 400 });
+        }
+
+        function style_Route_1_0() {
+            return {
+                pane: 'pane_Route_1',
+                opacity: 1,
+                color: 'rgba(190,178,151,1.0)',
+                dashArray: '',
+                lineCap: 'square',
+                lineJoin: 'bevel',
+                weight: 1.0,
+                fillOpacity: 0,
+                interactive: true,
+            }
+        }
+        map.createPane('pane_Route_1');
+        map.getPane('pane_Route_1').style.zIndex = 401;
+        map.getPane('pane_Route_1').style['mix-blend-mode'] = 'normal';
+        var layer_Route_1 = new L.geoJson(json_Route_1, {
+            attribution: '',
+            interactive: true,
+            dataVar: 'json_Route_1',
+            layerName: 'layer_Route_1',
+            pane: 'pane_Route_1',
+            onEachFeature: pop_Route_1,
+            style: style_Route_1_0,
+        });
+        bounds_group.addLayer(layer_Route_1);
+        map.addLayer(layer_Route_1);
+        function pop_Secteur_2(feature, layer) {
+            layer.on({
+                mouseout: function(e) {
+                    for (var i in e.target._eventParents) {
+                        if (typeof e.target._eventParents[i].resetStyle === 'function') {
+                            e.target._eventParents[i].resetStyle(e.target);
+                        }
+                    }
+                    if (typeof layer.closePopup == 'function') {
+                        layer.closePopup();
+                    } else {
+                        layer.eachLayer(function(feature){
+                            feature.closePopup()
+                        });
+                    }
+                },
+                mouseover: highlightFeature,
+            });
+            var popupContent = '<table>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['NUM_SECTEU'] !== null ? autolinker.link(String(feature.properties['NUM_SECTEU']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['NOM_SECETE'] !== null ? autolinker.link(String(feature.properties['NOM_SECETE']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['ARRDT'] !== null ? autolinker.link(String(feature.properties['ARRDT']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                </table>';
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+			layer.on('popupopen', function(e) {
+				addClassToPopupIfMedia(content, e.popup);
+			});
+			layer.bindPopup(content, { maxHeight: 400 });
+        }
+
+        function style_Secteur_2_0(feature) {
+            switch(String(feature.properties['NOM_SECETE'])) {
+                case 'SECTEUR 1':
+                    return {
+                pane: 'pane_Secteur_2',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(94,203,118,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'SECTEUR 11':
+                    return {
+                pane: 'pane_Secteur_2',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(169,215,30,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'SECTEUR 12':
+                    return {
+                pane: 'pane_Secteur_2',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(124,235,135,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'SECTEUR 13':
+                    return {
+                pane: 'pane_Secteur_2',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(217,103,154,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'SECTEUR 14':
+                    return {
+                pane: 'pane_Secteur_2',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(210,24,173,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'SECTEUR 15':
+                    return {
+                pane: 'pane_Secteur_2',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(232,46,93,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'SECTEUR 16':
+                    return {
+                pane: 'pane_Secteur_2',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(189,232,116,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'SECTEUR 17':
+                    return {
+                pane: 'pane_Secteur_2',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(74,216,211,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'SECTEUR 18':
+                    return {
+                pane: 'pane_Secteur_2',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(148,33,236,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'SECTEUR 19':
+                    return {
+                pane: 'pane_Secteur_2',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(100,200,23,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'SECTEUR 2':
+                    return {
+                pane: 'pane_Secteur_2',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(41,166,215,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'SECTEUR 20':
+                    return {
+                pane: 'pane_Secteur_2',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(201,28,143,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'SECTEUR 21':
+                    return {
+                pane: 'pane_Secteur_2',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(68,203,68,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'SECTEUR 22':
+                    return {
+                pane: 'pane_Secteur_2',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(213,59,64,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'SECTEUR 23':
+                    return {
+                pane: 'pane_Secteur_2',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(211,109,69,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'SECTEUR 24':
+                    return {
+                pane: 'pane_Secteur_2',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(63,123,213,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'SECTEUR 25':
+                    return {
+                pane: 'pane_Secteur_2',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(48,21,225,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'SECTEUR 26':
+                    return {
+                pane: 'pane_Secteur_2',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(102,45,207,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'SECTEUR 27':
+                    return {
+                pane: 'pane_Secteur_2',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(227,196,58,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'SECTEUR 28':
+                    return {
+                pane: 'pane_Secteur_2',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(123,131,218,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'SECTEUR 29':
+                    return {
+                pane: 'pane_Secteur_2',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(23,16,227,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'SECTEUR 3':
+                    return {
+                pane: 'pane_Secteur_2',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(91,225,28,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'SECTEUR 30':
+                    return {
+                pane: 'pane_Secteur_2',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(55,199,231,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'SECTEUR 31':
+                    return {
+                pane: 'pane_Secteur_2',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(196,112,207,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'SECTEUR 32':
+                    return {
+                pane: 'pane_Secteur_2',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(44,229,143,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'SECTEUR 33':
+                    return {
+                pane: 'pane_Secteur_2',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(125,225,168,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'SECTEUR 34':
+                    return {
+                pane: 'pane_Secteur_2',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(124,52,212,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'SECTEUR 35':
+                    return {
+                pane: 'pane_Secteur_2',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(95,116,209,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'SECTEUR 36':
+                    return {
+                pane: 'pane_Secteur_2',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(56,99,208,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'SECTEUR 37':
+                    return {
+                pane: 'pane_Secteur_2',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(102,231,184,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'SECTEUR 38':
+                    return {
+                pane: 'pane_Secteur_2',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(174,44,239,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'SECTEUR 39':
+                    return {
+                pane: 'pane_Secteur_2',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(70,214,55,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'SECTEUR 4':
+                    return {
+                pane: 'pane_Secteur_2',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(216,99,20,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'SECTEUR 40':
+                    return {
+                pane: 'pane_Secteur_2',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(69,216,28,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'SECTEUR 41':
+                    return {
+                pane: 'pane_Secteur_2',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(112,71,237,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'SECTEUR 42':
+                    return {
+                pane: 'pane_Secteur_2',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(222,40,104,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'SECTEUR 43':
+                    return {
+                pane: 'pane_Secteur_2',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(183,21,228,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'SECTEUR 44':
+                    return {
+                pane: 'pane_Secteur_2',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(214,145,76,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'SECTEUR 45':
+                    return {
+                pane: 'pane_Secteur_2',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(132,192,229,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'SECTEUR 46':
+                    return {
+                pane: 'pane_Secteur_2',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(87,201,123,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'SECTEUR 47':
+                    return {
+                pane: 'pane_Secteur_2',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(18,207,179,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'SECTEUR 48':
+                    return {
+                pane: 'pane_Secteur_2',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(101,239,205,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'SECTEUR 49':
+                    return {
+                pane: 'pane_Secteur_2',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(227,185,78,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'SECTEUR 5':
+                    return {
+                pane: 'pane_Secteur_2',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(215,235,104,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'SECTEUR 50':
+                    return {
+                pane: 'pane_Secteur_2',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(210,59,145,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'SECTEUR 51':
+                    return {
+                pane: 'pane_Secteur_2',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(228,89,58,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'SECTEUR 52':
+                    return {
+                pane: 'pane_Secteur_2',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(217,51,217,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'SECTEUR 53':
+                    return {
+                pane: 'pane_Secteur_2',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(234,222,52,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'SECTEUR 54':
+                    return {
+                pane: 'pane_Secteur_2',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(47,212,224,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'SECTEUR 55':
+                    return {
+                pane: 'pane_Secteur_2',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(202,52,72,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'SECTEUR 6':
+                    return {
+                pane: 'pane_Secteur_2',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(208,51,192,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'SECTEUR 7':
+                    return {
+                pane: 'pane_Secteur_2',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(127,210,32,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'SECTEUR 8':
+                    return {
+                pane: 'pane_Secteur_2',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(221,225,95,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'SECTEUR 9':
+                    return {
+                pane: 'pane_Secteur_2',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(215,169,95,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'SECTEUR10':
+                    return {
+                pane: 'pane_Secteur_2',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(209,111,102,1.0)',
+                interactive: true,
+            }
+                    break;
+                default:
+                    return {
+                pane: 'pane_Secteur_2',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(66,143,220,1.0)',
+                interactive: true,
+            }
+                    break;
+            }
+        }
+        map.createPane('pane_Secteur_2');
+        map.getPane('pane_Secteur_2').style.zIndex = 402;
+        map.getPane('pane_Secteur_2').style['mix-blend-mode'] = 'normal';
+        var layer_Secteur_2 = new L.geoJson(json_Secteur_2, {
+            attribution: '',
+            interactive: true,
+            dataVar: 'json_Secteur_2',
+            layerName: 'layer_Secteur_2',
+            pane: 'pane_Secteur_2',
+            onEachFeature: pop_Secteur_2,
+            style: style_Secteur_2_0,
+        });
+        bounds_group.addLayer(layer_Secteur_2);
+        map.addLayer(layer_Secteur_2);
+        const url = {"Nominatim OSM": "https://nominatim.openstreetmap.org/search?format=geojson&addressdetails=1&",
+        "France BAN": "https://api-adresse.data.gouv.fr/search/?"}
+        var photonControl = L.control.photon({
+            url: url["Nominatim OSM"],
+            feedbackLabel: '',
+            position: 'topleft',
+            includePosition: true,
+            initial: true,
+            // resultsHandler: myHandler,
+        }).addTo(map);
+        photonControl._container.childNodes[0].style.borderRadius="10px"
+        // Create a variable to store the geoJSON data
+        var x = null;
+        // Create a variable to store the marker
+        var marker = null;
+        // Add an event listener to the Photon control to create a marker from the returned geoJSON data
+        var z = null;
+        photonControl.on('selected', function(e) {
+            console.log(photonControl.search.resultsContainer);
+            if (x != null) {
+                map.removeLayer(obj3.marker);
+                map.removeLayer(x);
+            }
+            obj2.gcd = e.choice;
+            x = L.geoJSON(obj2.gcd).addTo(map);
+            var label = typeof obj2.gcd.properties.label === 'undefined' ? obj2.gcd.properties.display_name : obj2.gcd.properties.label;
+            obj3.marker = L.marker(x.getLayers()[0].getLatLng()).bindPopup(label).addTo(map);
+            map.setView(x.getLayers()[0].getLatLng(), 17);
+            z = typeof e.choice.properties.label === 'undefined'? e.choice.properties.display_name : e.choice.properties.label;
+            console.log(e);
+            e.target.input.value = z;
+        });
+        var search = document.getElementsByClassName("leaflet-photon leaflet-control")[0];
+        search.classList.add("leaflet-control-search")
+        search.style.display = "flex";
+        search.style.backgroundColor="rgba(255,255,255,0.5)" 
+
+        // Create the new button element
+        var button = document.createElement("div");
+        button.id = "gcd-button-control";
+        button.className = "gcd-gl-btn fa fa-search search-button";
+
+        // Insert the button at the beginning of the search control
+        search.insertBefore(button, search.firstChild);
+        last = search.lastChild;
+        last.style.display = "none";
+        button.addEventListener("click", function (e) {
+            if (last.style.display === "none") {
+                last.style.display = "block";
+            } else {
+                last.style.display = "none";
+            }
+        });
+        var overlaysTree = [
+            {label: 'Secteur<br /><table><tr><td style="text-align: center;"><img src="legend/Secteur_2_SECTEUR10.png" /></td><td>SECTEUR 1</td></tr><tr><td style="text-align: center;"><img src="legend/Secteur_2_SECTEUR111.png" /></td><td>SECTEUR 11</td></tr><tr><td style="text-align: center;"><img src="legend/Secteur_2_SECTEUR122.png" /></td><td>SECTEUR 12</td></tr><tr><td style="text-align: center;"><img src="legend/Secteur_2_SECTEUR133.png" /></td><td>SECTEUR 13</td></tr><tr><td style="text-align: center;"><img src="legend/Secteur_2_SECTEUR144.png" /></td><td>SECTEUR 14</td></tr><tr><td style="text-align: center;"><img src="legend/Secteur_2_SECTEUR155.png" /></td><td>SECTEUR 15</td></tr><tr><td style="text-align: center;"><img src="legend/Secteur_2_SECTEUR166.png" /></td><td>SECTEUR 16</td></tr><tr><td style="text-align: center;"><img src="legend/Secteur_2_SECTEUR177.png" /></td><td>SECTEUR 17</td></tr><tr><td style="text-align: center;"><img src="legend/Secteur_2_SECTEUR188.png" /></td><td>SECTEUR 18</td></tr><tr><td style="text-align: center;"><img src="legend/Secteur_2_SECTEUR199.png" /></td><td>SECTEUR 19</td></tr><tr><td style="text-align: center;"><img src="legend/Secteur_2_SECTEUR210.png" /></td><td>SECTEUR 2</td></tr><tr><td style="text-align: center;"><img src="legend/Secteur_2_SECTEUR2011.png" /></td><td>SECTEUR 20</td></tr><tr><td style="text-align: center;"><img src="legend/Secteur_2_SECTEUR2112.png" /></td><td>SECTEUR 21</td></tr><tr><td style="text-align: center;"><img src="legend/Secteur_2_SECTEUR2213.png" /></td><td>SECTEUR 22</td></tr><tr><td style="text-align: center;"><img src="legend/Secteur_2_SECTEUR2314.png" /></td><td>SECTEUR 23</td></tr><tr><td style="text-align: center;"><img src="legend/Secteur_2_SECTEUR2415.png" /></td><td>SECTEUR 24</td></tr><tr><td style="text-align: center;"><img src="legend/Secteur_2_SECTEUR2516.png" /></td><td>SECTEUR 25</td></tr><tr><td style="text-align: center;"><img src="legend/Secteur_2_SECTEUR2617.png" /></td><td>SECTEUR 26</td></tr><tr><td style="text-align: center;"><img src="legend/Secteur_2_SECTEUR2718.png" /></td><td>SECTEUR 27</td></tr><tr><td style="text-align: center;"><img src="legend/Secteur_2_SECTEUR2819.png" /></td><td>SECTEUR 28</td></tr><tr><td style="text-align: center;"><img src="legend/Secteur_2_SECTEUR2920.png" /></td><td>SECTEUR 29</td></tr><tr><td style="text-align: center;"><img src="legend/Secteur_2_SECTEUR321.png" /></td><td>SECTEUR 3</td></tr><tr><td style="text-align: center;"><img src="legend/Secteur_2_SECTEUR3022.png" /></td><td>SECTEUR 30</td></tr><tr><td style="text-align: center;"><img src="legend/Secteur_2_SECTEUR3123.png" /></td><td>SECTEUR 31</td></tr><tr><td style="text-align: center;"><img src="legend/Secteur_2_SECTEUR3224.png" /></td><td>SECTEUR 32</td></tr><tr><td style="text-align: center;"><img src="legend/Secteur_2_SECTEUR3325.png" /></td><td>SECTEUR 33</td></tr><tr><td style="text-align: center;"><img src="legend/Secteur_2_SECTEUR3426.png" /></td><td>SECTEUR 34</td></tr><tr><td style="text-align: center;"><img src="legend/Secteur_2_SECTEUR3527.png" /></td><td>SECTEUR 35</td></tr><tr><td style="text-align: center;"><img src="legend/Secteur_2_SECTEUR3628.png" /></td><td>SECTEUR 36</td></tr><tr><td style="text-align: center;"><img src="legend/Secteur_2_SECTEUR3729.png" /></td><td>SECTEUR 37</td></tr><tr><td style="text-align: center;"><img src="legend/Secteur_2_SECTEUR3830.png" /></td><td>SECTEUR 38</td></tr><tr><td style="text-align: center;"><img src="legend/Secteur_2_SECTEUR3931.png" /></td><td>SECTEUR 39</td></tr><tr><td style="text-align: center;"><img src="legend/Secteur_2_SECTEUR432.png" /></td><td>SECTEUR 4</td></tr><tr><td style="text-align: center;"><img src="legend/Secteur_2_SECTEUR4033.png" /></td><td>SECTEUR 40</td></tr><tr><td style="text-align: center;"><img src="legend/Secteur_2_SECTEUR4134.png" /></td><td>SECTEUR 41</td></tr><tr><td style="text-align: center;"><img src="legend/Secteur_2_SECTEUR4235.png" /></td><td>SECTEUR 42</td></tr><tr><td style="text-align: center;"><img src="legend/Secteur_2_SECTEUR4336.png" /></td><td>SECTEUR 43</td></tr><tr><td style="text-align: center;"><img src="legend/Secteur_2_SECTEUR4437.png" /></td><td>SECTEUR 44</td></tr><tr><td style="text-align: center;"><img src="legend/Secteur_2_SECTEUR4538.png" /></td><td>SECTEUR 45</td></tr><tr><td style="text-align: center;"><img src="legend/Secteur_2_SECTEUR4639.png" /></td><td>SECTEUR 46</td></tr><tr><td style="text-align: center;"><img src="legend/Secteur_2_SECTEUR4740.png" /></td><td>SECTEUR 47</td></tr><tr><td style="text-align: center;"><img src="legend/Secteur_2_SECTEUR4841.png" /></td><td>SECTEUR 48</td></tr><tr><td style="text-align: center;"><img src="legend/Secteur_2_SECTEUR4942.png" /></td><td>SECTEUR 49</td></tr><tr><td style="text-align: center;"><img src="legend/Secteur_2_SECTEUR543.png" /></td><td>SECTEUR 5</td></tr><tr><td style="text-align: center;"><img src="legend/Secteur_2_SECTEUR5044.png" /></td><td>SECTEUR 50</td></tr><tr><td style="text-align: center;"><img src="legend/Secteur_2_SECTEUR5145.png" /></td><td>SECTEUR 51</td></tr><tr><td style="text-align: center;"><img src="legend/Secteur_2_SECTEUR5246.png" /></td><td>SECTEUR 52</td></tr><tr><td style="text-align: center;"><img src="legend/Secteur_2_SECTEUR5347.png" /></td><td>SECTEUR 53</td></tr><tr><td style="text-align: center;"><img src="legend/Secteur_2_SECTEUR5448.png" /></td><td>SECTEUR 54</td></tr><tr><td style="text-align: center;"><img src="legend/Secteur_2_SECTEUR5549.png" /></td><td>SECTEUR 55</td></tr><tr><td style="text-align: center;"><img src="legend/Secteur_2_SECTEUR650.png" /></td><td>SECTEUR 6</td></tr><tr><td style="text-align: center;"><img src="legend/Secteur_2_SECTEUR751.png" /></td><td>SECTEUR 7</td></tr><tr><td style="text-align: center;"><img src="legend/Secteur_2_SECTEUR852.png" /></td><td>SECTEUR 8</td></tr><tr><td style="text-align: center;"><img src="legend/Secteur_2_SECTEUR953.png" /></td><td>SECTEUR 9</td></tr><tr><td style="text-align: center;"><img src="legend/Secteur_2_SECTEUR1054.png" /></td><td>SECTEUR10</td></tr><tr><td style="text-align: center;"><img src="legend/Secteur_2_55.png" /></td><td></td></tr></table>', layer: layer_Secteur_2},
+            {label: '<img src="legend/Route_1.png" /> Route', layer: layer_Route_1},
+            {label: '<img src="legend/Localit_secteur_0.png" /> Localité_secteur', layer: layer_Localit_secteur_0},]
+        var lay = L.control.layers.tree(null, overlaysTree,{
+            //namedToggle: true,
+            //selectorBack: false,
+            //closedSymbol: '&#8862; &#x1f5c0;',
+            //openedSymbol: '&#8863; &#x1f5c1;',
+            //collapseAll: 'Collapse all',
+            //expandAll: 'Expand all',
+            collapsed: true,
+        });
+        lay.addTo(map);
+        setBounds();
+        var mapDiv = document.getElementById('map');
+        var row = document.createElement('div');
+        row.className="row";
+        row.id="all";
+        row.style.height = "100%";
+        var col1 = document.createElement('div');
+        col1.className="col9";
+        col1.id = "mapWindow";
+        col1.style.height = "99%";
+        col1.style.width = "80%";
+        col1.style.display = "inline-block";
+        var col2 = document.createElement('div');
+        col2.className="col3";
+        col2.id = "menu";
+        col2.style.display = "inline-block";
+        mapDiv.parentNode.insertBefore(row, mapDiv);
+        document.getElementById("all").appendChild(col1);
+        document.getElementById("all").appendChild(col2);
+        col1.appendChild(mapDiv)
+        var Filters = {"Revetement": "int","OBJECTID": "int","Nb_chausse": "int","NUM_SECTEU": "int","Statut": "str","Nom": "str","ARRDT": "str","Cl_admin": "str","Nom_admin": "str","Praticab": "str","NOM_SECETE": "str"};
+        function filterFunc() {
+          map.eachLayer(function(lyr){
+          if ("options" in lyr && "dataVar" in lyr["options"]){
+            features = this[lyr["options"]["dataVar"]].features.slice(0);
+            try{
+              for (key in Filters){
+                keyS = key.replace(/[^a-zA-Z0-9_]/g, "")
+                if (Filters[key] == "str" || Filters[key] == "bool"){
+                  var selection = [];
+                  var options = document.getElementById("sel_" + keyS).options
+                  for (var i=0; i < options.length; i++) {
+                    if (options[i].selected) selection.push(options[i].value);
+                  }
+                    try{
+                      if (key in features[0].properties){
+                        for (i = features.length - 1;
+                          i >= 0; --i){
+                          if (selection.indexOf(
+                          features[i].properties[key])<0
+                          && selection.length>0) {
+                          features.splice(i,1);
+                          }
+                        }
+                      }
+                    } catch(err){
+                  }
+                }
+                if (Filters[key] == "int"){
+                  sliderVals =  document.getElementById(
+                    "div_" + keyS).noUiSlider.get();
+                  try{
+                    if (key in features[0].properties){
+                    for (i = features.length - 1; i >= 0; --i){
+                      if (parseInt(features[i].properties[key])
+                          < sliderVals[0]
+                          || parseInt(features[i].properties[key])
+                          > sliderVals[1]){
+                            features.splice(i,1);
+                          }
+                        }
+                      }
+                    } catch(err){
+                    }
+                  }
+                if (Filters[key] == "real"){
+                  sliderVals =  document.getElementById(
+                    "div_" + keyS).noUiSlider.get();
+                  try{
+                    if (key in features[0].properties){
+                    for (i = features.length - 1; i >= 0; --i){
+                      if (features[i].properties[key]
+                          < sliderVals[0]
+                          || features[i].properties[key]
+                          > sliderVals[1]){
+                            features.splice(i,1);
+                          }
+                        }
+                      }
+                    } catch(err){
+                    }
+                  }
+                if (Filters[key] == "date"
+                  || Filters[key] == "datetime"
+                  || Filters[key] == "time"){
+                  try{
+                    if (key in features[0].properties){
+                      HTMLkey = key.replace(/[&\/\\#,+()$~%.'":*?<>{} ]/g, '');
+                      startdate = document.getElementById("dat_" +
+                        HTMLkey + "_date1").value.replace(" ", "T");
+                      enddate = document.getElementById("dat_" +
+                        HTMLkey + "_date2").value.replace(" ", "T");
+                      for (i = features.length - 1; i >= 0; --i){
+                        if (features[i].properties[key] < startdate
+                          || features[i].properties[key] > enddate){
+                          features.splice(i,1);
+                        }
+                      }
+                    }
+                  } catch(err){
+                  }
+                }
+              }
+            } catch(err){
+            }
+          this[lyr["options"]["layerName"]].clearLayers();
+          this[lyr["options"]["layerName"]].addData(features);
+          }
+          })
+        }
+            document.getElementById("menu").appendChild(
+                document.createElement("div"));
+            var div_Revetement = document.createElement("div");
+            div_Revetement.id = "div_Revetement";
+            div_Revetement.className = "slider";
+            document.getElementById("menu").appendChild(div_Revetement);
+            var lab_Revetement = document.createElement('div');
+            lab_Revetement.innerHTML  = 'Revetement: <span id="val_Revetement"></span>';
+            lab_Revetement.className = 'filterlabel';
+            document.getElementById("menu").appendChild(lab_Revetement);
+            var reset_Revetement = document.createElement('div');
+            reset_Revetement.innerHTML = 'clear filter';
+            reset_Revetement.className = 'filterlabel';
+            lab_Revetement.className = 'filterlabel';
+            reset_Revetement.onclick = function() {
+                sel_Revetement.noUiSlider.reset();
+            };
+            document.getElementById("menu").appendChild(reset_Revetement);
+            var sel_Revetement = document.getElementById('div_Revetement');
+            noUiSlider.create(sel_Revetement, {
+                connect: true,
+                start: [1, 2],
+                step: 1,
+                format: wNumb({
+                    decimals: 0,
+                    }),
+                range: {
+                min: 1,
+                max: 2
+                }
+            });
+            sel_Revetement.noUiSlider.on('update', function (values) {
+            filterVals =[];
+            for (value in values){
+            filterVals.push(parseInt(value))
+            }
+            val_Revetement = document.getElementById('val_Revetement');
+            val_Revetement.innerHTML = values.join(' - ');
+                filterFunc()
+            });
+            document.getElementById("menu").appendChild(
+                document.createElement("div"));
+            var div_OBJECTID = document.createElement("div");
+            div_OBJECTID.id = "div_OBJECTID";
+            div_OBJECTID.className = "slider";
+            document.getElementById("menu").appendChild(div_OBJECTID);
+            var lab_OBJECTID = document.createElement('div');
+            lab_OBJECTID.innerHTML  = 'OBJECTID: <span id="val_OBJECTID"></span>';
+            lab_OBJECTID.className = 'filterlabel';
+            document.getElementById("menu").appendChild(lab_OBJECTID);
+            var reset_OBJECTID = document.createElement('div');
+            reset_OBJECTID.innerHTML = 'clear filter';
+            reset_OBJECTID.className = 'filterlabel';
+            lab_OBJECTID.className = 'filterlabel';
+            reset_OBJECTID.onclick = function() {
+                sel_OBJECTID.noUiSlider.reset();
+            };
+            document.getElementById("menu").appendChild(reset_OBJECTID);
+            var sel_OBJECTID = document.getElementById('div_OBJECTID');
+            noUiSlider.create(sel_OBJECTID, {
+                connect: true,
+                start: [379663, 388779],
+                step: 1,
+                format: wNumb({
+                    decimals: 0,
+                    }),
+                range: {
+                min: 379663,
+                max: 388779
+                }
+            });
+            sel_OBJECTID.noUiSlider.on('update', function (values) {
+            filterVals =[];
+            for (value in values){
+            filterVals.push(parseInt(value))
+            }
+            val_OBJECTID = document.getElementById('val_OBJECTID');
+            val_OBJECTID.innerHTML = values.join(' - ');
+                filterFunc()
+            });
+            document.getElementById("menu").appendChild(
+                document.createElement("div"));
+            var div_Nb_chausse = document.createElement("div");
+            div_Nb_chausse.id = "div_Nb_chausse";
+            div_Nb_chausse.className = "slider";
+            document.getElementById("menu").appendChild(div_Nb_chausse);
+            var lab_Nb_chausse = document.createElement('div');
+            lab_Nb_chausse.innerHTML  = 'Nb_chausse: <span id="val_Nb_chausse"></span>';
+            lab_Nb_chausse.className = 'filterlabel';
+            document.getElementById("menu").appendChild(lab_Nb_chausse);
+            var reset_Nb_chausse = document.createElement('div');
+            reset_Nb_chausse.innerHTML = 'clear filter';
+            reset_Nb_chausse.className = 'filterlabel';
+            lab_Nb_chausse.className = 'filterlabel';
+            reset_Nb_chausse.onclick = function() {
+                sel_Nb_chausse.noUiSlider.reset();
+            };
+            document.getElementById("menu").appendChild(reset_Nb_chausse);
+            var sel_Nb_chausse = document.getElementById('div_Nb_chausse');
+            noUiSlider.create(sel_Nb_chausse, {
+                connect: true,
+                start: [0, 2],
+                step: 1,
+                format: wNumb({
+                    decimals: 0,
+                    }),
+                range: {
+                min: 0,
+                max: 2
+                }
+            });
+            sel_Nb_chausse.noUiSlider.on('update', function (values) {
+            filterVals =[];
+            for (value in values){
+            filterVals.push(parseInt(value))
+            }
+            val_Nb_chausse = document.getElementById('val_Nb_chausse');
+            val_Nb_chausse.innerHTML = values.join(' - ');
+                filterFunc()
+            });
+            document.getElementById("menu").appendChild(
+                document.createElement("div"));
+            var div_NUM_SECTEU = document.createElement("div");
+            div_NUM_SECTEU.id = "div_NUM_SECTEU";
+            div_NUM_SECTEU.className = "slider";
+            document.getElementById("menu").appendChild(div_NUM_SECTEU);
+            var lab_NUM_SECTEU = document.createElement('div');
+            lab_NUM_SECTEU.innerHTML  = 'NUM_SECTEU: <span id="val_NUM_SECTEU"></span>';
+            lab_NUM_SECTEU.className = 'filterlabel';
+            document.getElementById("menu").appendChild(lab_NUM_SECTEU);
+            var reset_NUM_SECTEU = document.createElement('div');
+            reset_NUM_SECTEU.innerHTML = 'clear filter';
+            reset_NUM_SECTEU.className = 'filterlabel';
+            lab_NUM_SECTEU.className = 'filterlabel';
+            reset_NUM_SECTEU.onclick = function() {
+                sel_NUM_SECTEU.noUiSlider.reset();
+            };
+            document.getElementById("menu").appendChild(reset_NUM_SECTEU);
+            var sel_NUM_SECTEU = document.getElementById('div_NUM_SECTEU');
+            noUiSlider.create(sel_NUM_SECTEU, {
+                connect: true,
+                start: [1, 55],
+                step: 1,
+                format: wNumb({
+                    decimals: 0,
+                    }),
+                range: {
+                min: 1,
+                max: 55
+                }
+            });
+            sel_NUM_SECTEU.noUiSlider.on('update', function (values) {
+            filterVals =[];
+            for (value in values){
+            filterVals.push(parseInt(value))
+            }
+            val_NUM_SECTEU = document.getElementById('val_NUM_SECTEU');
+            val_NUM_SECTEU.innerHTML = values.join(' - ');
+                filterFunc()
+            });
+            document.getElementById("menu").appendChild(
+                document.createElement("div"));
+            var div_Statut = document.createElement('div');
+            div_Statut.id = "div_Statut";
+            div_Statut.className= "filterselect";
+            document.getElementById("menu").appendChild(div_Statut);
+            sel_Statut = document.createElement('select');
+            sel_Statut.multiple = true;
+            sel_Statut.size = 1;
+            sel_Statut.id = "sel_Statut";
+            var Statut_options_str = "<option value='' unselected></option>";
+            sel_Statut.onchange = function(){filterFunc()};
+            Statut_options_str  += '<option value="SECTEUR">SECTEUR</option>';
+            sel_Statut.innerHTML = Statut_options_str;
+            div_Statut.appendChild(sel_Statut);
+            var lab_Statut = document.createElement('div');
+            lab_Statut.innerHTML = 'Statut';
+            lab_Statut.className = 'filterlabel';
+            div_Statut.appendChild(lab_Statut);
+            var reset_Statut = document.createElement('div');
+            reset_Statut.innerHTML = 'clear filter';
+            reset_Statut.className = 'filterlabel';
+            reset_Statut.onclick = function() {
+                var options = document.getElementById("sel_Statut").options;
+                for (var i=0; i < options.length; i++) {
+                    options[i].selected = false;
+                }
+                filterFunc();
+            };
+            div_Statut.appendChild(reset_Statut);
+            document.getElementById("menu").appendChild(
+                document.createElement("div"));
+            var div_Nom = document.createElement('div');
+            div_Nom.id = "div_Nom";
+            div_Nom.className= "filterselect";
+            document.getElementById("menu").appendChild(div_Nom);
+            sel_Nom = document.createElement('select');
+            sel_Nom.multiple = true;
+            sel_Nom.size = 10;
+            sel_Nom.id = "sel_Nom";
+            var Nom_options_str = "<option value='' unselected></option>";
+            sel_Nom.onchange = function(){filterFunc()};
+            Nom_options_str  += '<option value="D152">D152</option>';
+            Nom_options_str  += '<option value="N1">N1</option>';
+            Nom_options_str  += '<option value="N2">N2</option>';
+            Nom_options_str  += '<option value="N22">N22</option>';
+            Nom_options_str  += '<option value="N3">N3</option>';
+            Nom_options_str  += '<option value="N4">N4</option>';
+            Nom_options_str  += '<option value="N5">N5</option>';
+            Nom_options_str  += '<option value="N6">N6</option>';
+            Nom_options_str  += '<option value="Ouagadougou-Secteur 1">Ouagadougou-Secteur 1</option>';
+            Nom_options_str  += '<option value="Ouagadougou-Secteur 10">Ouagadougou-Secteur 10</option>';
+            Nom_options_str  += '<option value="Ouagadougou-Secteur 11">Ouagadougou-Secteur 11</option>';
+            Nom_options_str  += '<option value="Ouagadougou-Secteur 12">Ouagadougou-Secteur 12</option>';
+            Nom_options_str  += '<option value="Ouagadougou-Secteur 13">Ouagadougou-Secteur 13</option>';
+            Nom_options_str  += '<option value="Ouagadougou-Secteur 14">Ouagadougou-Secteur 14</option>';
+            Nom_options_str  += '<option value="Ouagadougou-Secteur 15">Ouagadougou-Secteur 15</option>';
+            Nom_options_str  += '<option value="Ouagadougou-Secteur 16">Ouagadougou-Secteur 16</option>';
+            Nom_options_str  += '<option value="Ouagadougou-Secteur 17">Ouagadougou-Secteur 17</option>';
+            Nom_options_str  += '<option value="Ouagadougou-Secteur 18">Ouagadougou-Secteur 18</option>';
+            Nom_options_str  += '<option value="Ouagadougou-Secteur 19">Ouagadougou-Secteur 19</option>';
+            Nom_options_str  += '<option value="Ouagadougou-Secteur 2">Ouagadougou-Secteur 2</option>';
+            Nom_options_str  += '<option value="Ouagadougou-Secteur 20">Ouagadougou-Secteur 20</option>';
+            Nom_options_str  += '<option value="Ouagadougou-Secteur 21">Ouagadougou-Secteur 21</option>';
+            Nom_options_str  += '<option value="Ouagadougou-Secteur 22">Ouagadougou-Secteur 22</option>';
+            Nom_options_str  += '<option value="Ouagadougou-Secteur 23">Ouagadougou-Secteur 23</option>';
+            Nom_options_str  += '<option value="Ouagadougou-Secteur 24">Ouagadougou-Secteur 24</option>';
+            Nom_options_str  += '<option value="Ouagadougou-Secteur 25">Ouagadougou-Secteur 25</option>';
+            Nom_options_str  += '<option value="Ouagadougou-Secteur 26">Ouagadougou-Secteur 26</option>';
+            Nom_options_str  += '<option value="Ouagadougou-Secteur 27">Ouagadougou-Secteur 27</option>';
+            Nom_options_str  += '<option value="Ouagadougou-Secteur 28">Ouagadougou-Secteur 28</option>';
+            Nom_options_str  += '<option value="Ouagadougou-Secteur 29">Ouagadougou-Secteur 29</option>';
+            Nom_options_str  += '<option value="Ouagadougou-Secteur 3">Ouagadougou-Secteur 3</option>';
+            Nom_options_str  += '<option value="Ouagadougou-Secteur 30">Ouagadougou-Secteur 30</option>';
+            Nom_options_str  += '<option value="Ouagadougou-Secteur 31">Ouagadougou-Secteur 31</option>';
+            Nom_options_str  += '<option value="Ouagadougou-Secteur 32">Ouagadougou-Secteur 32</option>';
+            Nom_options_str  += '<option value="Ouagadougou-Secteur 33">Ouagadougou-Secteur 33</option>';
+            Nom_options_str  += '<option value="Ouagadougou-Secteur 34">Ouagadougou-Secteur 34</option>';
+            Nom_options_str  += '<option value="Ouagadougou-Secteur 35">Ouagadougou-Secteur 35</option>';
+            Nom_options_str  += '<option value="Ouagadougou-Secteur 36">Ouagadougou-Secteur 36</option>';
+            Nom_options_str  += '<option value="Ouagadougou-Secteur 37">Ouagadougou-Secteur 37</option>';
+            Nom_options_str  += '<option value="Ouagadougou-Secteur 38">Ouagadougou-Secteur 38</option>';
+            Nom_options_str  += '<option value="Ouagadougou-Secteur 39">Ouagadougou-Secteur 39</option>';
+            Nom_options_str  += '<option value="Ouagadougou-Secteur 4">Ouagadougou-Secteur 4</option>';
+            Nom_options_str  += '<option value="Ouagadougou-Secteur 40">Ouagadougou-Secteur 40</option>';
+            Nom_options_str  += '<option value="Ouagadougou-Secteur 41">Ouagadougou-Secteur 41</option>';
+            Nom_options_str  += '<option value="Ouagadougou-Secteur 42">Ouagadougou-Secteur 42</option>';
+            Nom_options_str  += '<option value="Ouagadougou-Secteur 43">Ouagadougou-Secteur 43</option>';
+            Nom_options_str  += '<option value="Ouagadougou-Secteur 44">Ouagadougou-Secteur 44</option>';
+            Nom_options_str  += '<option value="Ouagadougou-Secteur 45">Ouagadougou-Secteur 45</option>';
+            Nom_options_str  += '<option value="Ouagadougou-Secteur 46">Ouagadougou-Secteur 46</option>';
+            Nom_options_str  += '<option value="Ouagadougou-Secteur 47">Ouagadougou-Secteur 47</option>';
+            Nom_options_str  += '<option value="Ouagadougou-Secteur 48">Ouagadougou-Secteur 48</option>';
+            Nom_options_str  += '<option value="Ouagadougou-Secteur 49">Ouagadougou-Secteur 49</option>';
+            Nom_options_str  += '<option value="Ouagadougou-Secteur 5">Ouagadougou-Secteur 5</option>';
+            Nom_options_str  += '<option value="Ouagadougou-Secteur 50">Ouagadougou-Secteur 50</option>';
+            Nom_options_str  += '<option value="Ouagadougou-Secteur 51">Ouagadougou-Secteur 51</option>';
+            Nom_options_str  += '<option value="Ouagadougou-Secteur 52">Ouagadougou-Secteur 52</option>';
+            Nom_options_str  += '<option value="Ouagadougou-Secteur 53">Ouagadougou-Secteur 53</option>';
+            Nom_options_str  += '<option value="Ouagadougou-Secteur 54">Ouagadougou-Secteur 54</option>';
+            Nom_options_str  += '<option value="Ouagadougou-Secteur 55">Ouagadougou-Secteur 55</option>';
+            Nom_options_str  += '<option value="Ouagadougou-Secteur 6">Ouagadougou-Secteur 6</option>';
+            Nom_options_str  += '<option value="Ouagadougou-Secteur 7">Ouagadougou-Secteur 7</option>';
+            Nom_options_str  += '<option value="Ouagadougou-Secteur 8">Ouagadougou-Secteur 8</option>';
+            Nom_options_str  += '<option value="Ouagadougou-Secteur 9">Ouagadougou-Secteur 9</option>';
+            sel_Nom.innerHTML = Nom_options_str;
+            div_Nom.appendChild(sel_Nom);
+            var lab_Nom = document.createElement('div');
+            lab_Nom.innerHTML = 'Nom';
+            lab_Nom.className = 'filterlabel';
+            div_Nom.appendChild(lab_Nom);
+            var reset_Nom = document.createElement('div');
+            reset_Nom.innerHTML = 'clear filter';
+            reset_Nom.className = 'filterlabel';
+            reset_Nom.onclick = function() {
+                var options = document.getElementById("sel_Nom").options;
+                for (var i=0; i < options.length; i++) {
+                    options[i].selected = false;
+                }
+                filterFunc();
+            };
+            div_Nom.appendChild(reset_Nom);
+            document.getElementById("menu").appendChild(
+                document.createElement("div"));
+            var div_ARRDT = document.createElement('div');
+            div_ARRDT.id = "div_ARRDT";
+            div_ARRDT.className= "filterselect";
+            document.getElementById("menu").appendChild(div_ARRDT);
+            sel_ARRDT = document.createElement('select');
+            sel_ARRDT.multiple = true;
+            sel_ARRDT.size = 10;
+            sel_ARRDT.id = "sel_ARRDT";
+            var ARRDT_options_str = "<option value='' unselected></option>";
+            sel_ARRDT.onchange = function(){filterFunc()};
+            ARRDT_options_str  += '<option value="NULL">NULL</option>';
+            ARRDT_options_str  += '<option value="ARRDT_1">ARRDT_1</option>';
+            ARRDT_options_str  += '<option value="ARRDT_10">ARRDT_10</option>';
+            ARRDT_options_str  += '<option value="ARRDT_11">ARRDT_11</option>';
+            ARRDT_options_str  += '<option value="ARRDT_12">ARRDT_12</option>';
+            ARRDT_options_str  += '<option value="ARRDT_2">ARRDT_2</option>';
+            ARRDT_options_str  += '<option value="ARRDT_3">ARRDT_3</option>';
+            ARRDT_options_str  += '<option value="ARRDT_4">ARRDT_4</option>';
+            ARRDT_options_str  += '<option value="ARRDT_5">ARRDT_5</option>';
+            ARRDT_options_str  += '<option value="ARRDT_6">ARRDT_6</option>';
+            ARRDT_options_str  += '<option value="ARRDT_7">ARRDT_7</option>';
+            ARRDT_options_str  += '<option value="ARRDT_8">ARRDT_8</option>';
+            ARRDT_options_str  += '<option value="ARRDT_9">ARRDT_9</option>';
+            sel_ARRDT.innerHTML = ARRDT_options_str;
+            div_ARRDT.appendChild(sel_ARRDT);
+            var lab_ARRDT = document.createElement('div');
+            lab_ARRDT.innerHTML = 'ARRDT';
+            lab_ARRDT.className = 'filterlabel';
+            div_ARRDT.appendChild(lab_ARRDT);
+            var reset_ARRDT = document.createElement('div');
+            reset_ARRDT.innerHTML = 'clear filter';
+            reset_ARRDT.className = 'filterlabel';
+            reset_ARRDT.onclick = function() {
+                var options = document.getElementById("sel_ARRDT").options;
+                for (var i=0; i < options.length; i++) {
+                    options[i].selected = false;
+                }
+                filterFunc();
+            };
+            div_ARRDT.appendChild(reset_ARRDT);
+            document.getElementById("menu").appendChild(
+                document.createElement("div"));
+            var div_Cl_admin = document.createElement('div');
+            div_Cl_admin.id = "div_Cl_admin";
+            div_Cl_admin.className= "filterselect";
+            document.getElementById("menu").appendChild(div_Cl_admin);
+            sel_Cl_admin = document.createElement('select');
+            sel_Cl_admin.multiple = true;
+            sel_Cl_admin.size = 2;
+            sel_Cl_admin.id = "sel_Cl_admin";
+            var Cl_admin_options_str = "<option value='' unselected></option>";
+            sel_Cl_admin.onchange = function(){filterFunc()};
+            Cl_admin_options_str  += '<option value="DEPARTEMENTALE">DEPARTEMENTALE</option>';
+            Cl_admin_options_str  += '<option value="NATIONALE">NATIONALE</option>';
+            sel_Cl_admin.innerHTML = Cl_admin_options_str;
+            div_Cl_admin.appendChild(sel_Cl_admin);
+            var lab_Cl_admin = document.createElement('div');
+            lab_Cl_admin.innerHTML = 'Cl_admin';
+            lab_Cl_admin.className = 'filterlabel';
+            div_Cl_admin.appendChild(lab_Cl_admin);
+            var reset_Cl_admin = document.createElement('div');
+            reset_Cl_admin.innerHTML = 'clear filter';
+            reset_Cl_admin.className = 'filterlabel';
+            reset_Cl_admin.onclick = function() {
+                var options = document.getElementById("sel_Cl_admin").options;
+                for (var i=0; i < options.length; i++) {
+                    options[i].selected = false;
+                }
+                filterFunc();
+            };
+            div_Cl_admin.appendChild(reset_Cl_admin);
+            document.getElementById("menu").appendChild(
+                document.createElement("div"));
+            var div_Nom_admin = document.createElement('div');
+            div_Nom_admin.id = "div_Nom_admin";
+            div_Nom_admin.className= "filterselect";
+            document.getElementById("menu").appendChild(div_Nom_admin);
+            sel_Nom_admin = document.createElement('select');
+            sel_Nom_admin.multiple = true;
+            sel_Nom_admin.size = 10;
+            sel_Nom_admin.id = "sel_Nom_admin";
+            var Nom_admin_options_str = "<option value='' unselected></option>";
+            sel_Nom_admin.onchange = function(){filterFunc()};
+            Nom_admin_options_str  += '<option value="Ouagadougou-Secteur 1">Ouagadougou-Secteur 1</option>';
+            Nom_admin_options_str  += '<option value="Ouagadougou-Secteur 10">Ouagadougou-Secteur 10</option>';
+            Nom_admin_options_str  += '<option value="Ouagadougou-Secteur 11">Ouagadougou-Secteur 11</option>';
+            Nom_admin_options_str  += '<option value="Ouagadougou-Secteur 12">Ouagadougou-Secteur 12</option>';
+            Nom_admin_options_str  += '<option value="Ouagadougou-Secteur 13">Ouagadougou-Secteur 13</option>';
+            Nom_admin_options_str  += '<option value="Ouagadougou-Secteur 14">Ouagadougou-Secteur 14</option>';
+            Nom_admin_options_str  += '<option value="Ouagadougou-Secteur 15">Ouagadougou-Secteur 15</option>';
+            Nom_admin_options_str  += '<option value="Ouagadougou-Secteur 16">Ouagadougou-Secteur 16</option>';
+            Nom_admin_options_str  += '<option value="Ouagadougou-Secteur 17">Ouagadougou-Secteur 17</option>';
+            Nom_admin_options_str  += '<option value="Ouagadougou-Secteur 18">Ouagadougou-Secteur 18</option>';
+            Nom_admin_options_str  += '<option value="Ouagadougou-Secteur 19">Ouagadougou-Secteur 19</option>';
+            Nom_admin_options_str  += '<option value="Ouagadougou-Secteur 2">Ouagadougou-Secteur 2</option>';
+            Nom_admin_options_str  += '<option value="Ouagadougou-Secteur 20">Ouagadougou-Secteur 20</option>';
+            Nom_admin_options_str  += '<option value="Ouagadougou-Secteur 21">Ouagadougou-Secteur 21</option>';
+            Nom_admin_options_str  += '<option value="Ouagadougou-Secteur 22">Ouagadougou-Secteur 22</option>';
+            Nom_admin_options_str  += '<option value="Ouagadougou-Secteur 23">Ouagadougou-Secteur 23</option>';
+            Nom_admin_options_str  += '<option value="Ouagadougou-Secteur 24">Ouagadougou-Secteur 24</option>';
+            Nom_admin_options_str  += '<option value="Ouagadougou-Secteur 25">Ouagadougou-Secteur 25</option>';
+            Nom_admin_options_str  += '<option value="Ouagadougou-Secteur 26">Ouagadougou-Secteur 26</option>';
+            Nom_admin_options_str  += '<option value="Ouagadougou-Secteur 27">Ouagadougou-Secteur 27</option>';
+            Nom_admin_options_str  += '<option value="Ouagadougou-Secteur 28">Ouagadougou-Secteur 28</option>';
+            Nom_admin_options_str  += '<option value="Ouagadougou-Secteur 29">Ouagadougou-Secteur 29</option>';
+            Nom_admin_options_str  += '<option value="Ouagadougou-Secteur 3">Ouagadougou-Secteur 3</option>';
+            Nom_admin_options_str  += '<option value="Ouagadougou-Secteur 30">Ouagadougou-Secteur 30</option>';
+            Nom_admin_options_str  += '<option value="Ouagadougou-Secteur 31">Ouagadougou-Secteur 31</option>';
+            Nom_admin_options_str  += '<option value="Ouagadougou-Secteur 32">Ouagadougou-Secteur 32</option>';
+            Nom_admin_options_str  += '<option value="Ouagadougou-Secteur 33">Ouagadougou-Secteur 33</option>';
+            Nom_admin_options_str  += '<option value="Ouagadougou-Secteur 34">Ouagadougou-Secteur 34</option>';
+            Nom_admin_options_str  += '<option value="Ouagadougou-Secteur 35">Ouagadougou-Secteur 35</option>';
+            Nom_admin_options_str  += '<option value="Ouagadougou-Secteur 36">Ouagadougou-Secteur 36</option>';
+            Nom_admin_options_str  += '<option value="Ouagadougou-Secteur 37">Ouagadougou-Secteur 37</option>';
+            Nom_admin_options_str  += '<option value="Ouagadougou-Secteur 38">Ouagadougou-Secteur 38</option>';
+            Nom_admin_options_str  += '<option value="Ouagadougou-Secteur 39">Ouagadougou-Secteur 39</option>';
+            Nom_admin_options_str  += '<option value="Ouagadougou-Secteur 4">Ouagadougou-Secteur 4</option>';
+            Nom_admin_options_str  += '<option value="Ouagadougou-Secteur 40">Ouagadougou-Secteur 40</option>';
+            Nom_admin_options_str  += '<option value="Ouagadougou-Secteur 41">Ouagadougou-Secteur 41</option>';
+            Nom_admin_options_str  += '<option value="Ouagadougou-Secteur 42">Ouagadougou-Secteur 42</option>';
+            Nom_admin_options_str  += '<option value="Ouagadougou-Secteur 43">Ouagadougou-Secteur 43</option>';
+            Nom_admin_options_str  += '<option value="Ouagadougou-Secteur 44">Ouagadougou-Secteur 44</option>';
+            Nom_admin_options_str  += '<option value="Ouagadougou-Secteur 45">Ouagadougou-Secteur 45</option>';
+            Nom_admin_options_str  += '<option value="Ouagadougou-Secteur 46">Ouagadougou-Secteur 46</option>';
+            Nom_admin_options_str  += '<option value="Ouagadougou-Secteur 47">Ouagadougou-Secteur 47</option>';
+            Nom_admin_options_str  += '<option value="Ouagadougou-Secteur 48">Ouagadougou-Secteur 48</option>';
+            Nom_admin_options_str  += '<option value="Ouagadougou-Secteur 49">Ouagadougou-Secteur 49</option>';
+            Nom_admin_options_str  += '<option value="Ouagadougou-Secteur 5">Ouagadougou-Secteur 5</option>';
+            Nom_admin_options_str  += '<option value="Ouagadougou-Secteur 50">Ouagadougou-Secteur 50</option>';
+            Nom_admin_options_str  += '<option value="Ouagadougou-Secteur 51">Ouagadougou-Secteur 51</option>';
+            Nom_admin_options_str  += '<option value="Ouagadougou-Secteur 52">Ouagadougou-Secteur 52</option>';
+            Nom_admin_options_str  += '<option value="Ouagadougou-Secteur 53">Ouagadougou-Secteur 53</option>';
+            Nom_admin_options_str  += '<option value="Ouagadougou-Secteur 54">Ouagadougou-Secteur 54</option>';
+            Nom_admin_options_str  += '<option value="Ouagadougou-Secteur 55">Ouagadougou-Secteur 55</option>';
+            Nom_admin_options_str  += '<option value="Ouagadougou-Secteur 6">Ouagadougou-Secteur 6</option>';
+            Nom_admin_options_str  += '<option value="Ouagadougou-Secteur 7">Ouagadougou-Secteur 7</option>';
+            Nom_admin_options_str  += '<option value="Ouagadougou-Secteur 8">Ouagadougou-Secteur 8</option>';
+            Nom_admin_options_str  += '<option value="Ouagadougou-Secteur 9">Ouagadougou-Secteur 9</option>';
+            sel_Nom_admin.innerHTML = Nom_admin_options_str;
+            div_Nom_admin.appendChild(sel_Nom_admin);
+            var lab_Nom_admin = document.createElement('div');
+            lab_Nom_admin.innerHTML = 'Nom_admin';
+            lab_Nom_admin.className = 'filterlabel';
+            div_Nom_admin.appendChild(lab_Nom_admin);
+            var reset_Nom_admin = document.createElement('div');
+            reset_Nom_admin.innerHTML = 'clear filter';
+            reset_Nom_admin.className = 'filterlabel';
+            reset_Nom_admin.onclick = function() {
+                var options = document.getElementById("sel_Nom_admin").options;
+                for (var i=0; i < options.length; i++) {
+                    options[i].selected = false;
+                }
+                filterFunc();
+            };
+            div_Nom_admin.appendChild(reset_Nom_admin);
+            document.getElementById("menu").appendChild(
+                document.createElement("div"));
+            var div_Praticab = document.createElement('div');
+            div_Praticab.id = "div_Praticab";
+            div_Praticab.className= "filterselect";
+            document.getElementById("menu").appendChild(div_Praticab);
+            sel_Praticab = document.createElement('select');
+            sel_Praticab.multiple = true;
+            sel_Praticab.size = 1;
+            sel_Praticab.id = "sel_Praticab";
+            var Praticab_options_str = "<option value='' unselected></option>";
+            sel_Praticab.onchange = function(){filterFunc()};
+            Praticab_options_str  += '<option value="PERMANENT">PERMANENT</option>';
+            sel_Praticab.innerHTML = Praticab_options_str;
+            div_Praticab.appendChild(sel_Praticab);
+            var lab_Praticab = document.createElement('div');
+            lab_Praticab.innerHTML = 'Praticab';
+            lab_Praticab.className = 'filterlabel';
+            div_Praticab.appendChild(lab_Praticab);
+            var reset_Praticab = document.createElement('div');
+            reset_Praticab.innerHTML = 'clear filter';
+            reset_Praticab.className = 'filterlabel';
+            reset_Praticab.onclick = function() {
+                var options = document.getElementById("sel_Praticab").options;
+                for (var i=0; i < options.length; i++) {
+                    options[i].selected = false;
+                }
+                filterFunc();
+            };
+            div_Praticab.appendChild(reset_Praticab);
+            document.getElementById("menu").appendChild(
+                document.createElement("div"));
+            var div_NOM_SECETE = document.createElement('div');
+            div_NOM_SECETE.id = "div_NOM_SECETE";
+            div_NOM_SECETE.className= "filterselect";
+            document.getElementById("menu").appendChild(div_NOM_SECETE);
+            sel_NOM_SECETE = document.createElement('select');
+            sel_NOM_SECETE.multiple = true;
+            sel_NOM_SECETE.size = 10;
+            sel_NOM_SECETE.id = "sel_NOM_SECETE";
+            var NOM_SECETE_options_str = "<option value='' unselected></option>";
+            sel_NOM_SECETE.onchange = function(){filterFunc()};
+            NOM_SECETE_options_str  += '<option value="SECTEUR 1">SECTEUR 1</option>';
+            NOM_SECETE_options_str  += '<option value="SECTEUR 11">SECTEUR 11</option>';
+            NOM_SECETE_options_str  += '<option value="SECTEUR 12">SECTEUR 12</option>';
+            NOM_SECETE_options_str  += '<option value="SECTEUR 13">SECTEUR 13</option>';
+            NOM_SECETE_options_str  += '<option value="SECTEUR 14">SECTEUR 14</option>';
+            NOM_SECETE_options_str  += '<option value="SECTEUR 15">SECTEUR 15</option>';
+            NOM_SECETE_options_str  += '<option value="SECTEUR 16">SECTEUR 16</option>';
+            NOM_SECETE_options_str  += '<option value="SECTEUR 17">SECTEUR 17</option>';
+            NOM_SECETE_options_str  += '<option value="SECTEUR 18">SECTEUR 18</option>';
+            NOM_SECETE_options_str  += '<option value="SECTEUR 19">SECTEUR 19</option>';
+            NOM_SECETE_options_str  += '<option value="SECTEUR 2">SECTEUR 2</option>';
+            NOM_SECETE_options_str  += '<option value="SECTEUR 20">SECTEUR 20</option>';
+            NOM_SECETE_options_str  += '<option value="SECTEUR 21">SECTEUR 21</option>';
+            NOM_SECETE_options_str  += '<option value="SECTEUR 22">SECTEUR 22</option>';
+            NOM_SECETE_options_str  += '<option value="SECTEUR 23">SECTEUR 23</option>';
+            NOM_SECETE_options_str  += '<option value="SECTEUR 24">SECTEUR 24</option>';
+            NOM_SECETE_options_str  += '<option value="SECTEUR 25">SECTEUR 25</option>';
+            NOM_SECETE_options_str  += '<option value="SECTEUR 26">SECTEUR 26</option>';
+            NOM_SECETE_options_str  += '<option value="SECTEUR 27">SECTEUR 27</option>';
+            NOM_SECETE_options_str  += '<option value="SECTEUR 28">SECTEUR 28</option>';
+            NOM_SECETE_options_str  += '<option value="SECTEUR 29">SECTEUR 29</option>';
+            NOM_SECETE_options_str  += '<option value="SECTEUR 3">SECTEUR 3</option>';
+            NOM_SECETE_options_str  += '<option value="SECTEUR 30">SECTEUR 30</option>';
+            NOM_SECETE_options_str  += '<option value="SECTEUR 31">SECTEUR 31</option>';
+            NOM_SECETE_options_str  += '<option value="SECTEUR 32">SECTEUR 32</option>';
+            NOM_SECETE_options_str  += '<option value="SECTEUR 33">SECTEUR 33</option>';
+            NOM_SECETE_options_str  += '<option value="SECTEUR 34">SECTEUR 34</option>';
+            NOM_SECETE_options_str  += '<option value="SECTEUR 35">SECTEUR 35</option>';
+            NOM_SECETE_options_str  += '<option value="SECTEUR 36">SECTEUR 36</option>';
+            NOM_SECETE_options_str  += '<option value="SECTEUR 37">SECTEUR 37</option>';
+            NOM_SECETE_options_str  += '<option value="SECTEUR 38">SECTEUR 38</option>';
+            NOM_SECETE_options_str  += '<option value="SECTEUR 39">SECTEUR 39</option>';
+            NOM_SECETE_options_str  += '<option value="SECTEUR 4">SECTEUR 4</option>';
+            NOM_SECETE_options_str  += '<option value="SECTEUR 40">SECTEUR 40</option>';
+            NOM_SECETE_options_str  += '<option value="SECTEUR 41">SECTEUR 41</option>';
+            NOM_SECETE_options_str  += '<option value="SECTEUR 42">SECTEUR 42</option>';
+            NOM_SECETE_options_str  += '<option value="SECTEUR 43">SECTEUR 43</option>';
+            NOM_SECETE_options_str  += '<option value="SECTEUR 44">SECTEUR 44</option>';
+            NOM_SECETE_options_str  += '<option value="SECTEUR 45">SECTEUR 45</option>';
+            NOM_SECETE_options_str  += '<option value="SECTEUR 46">SECTEUR 46</option>';
+            NOM_SECETE_options_str  += '<option value="SECTEUR 47">SECTEUR 47</option>';
+            NOM_SECETE_options_str  += '<option value="SECTEUR 48">SECTEUR 48</option>';
+            NOM_SECETE_options_str  += '<option value="SECTEUR 49">SECTEUR 49</option>';
+            NOM_SECETE_options_str  += '<option value="SECTEUR 5">SECTEUR 5</option>';
+            NOM_SECETE_options_str  += '<option value="SECTEUR 50">SECTEUR 50</option>';
+            NOM_SECETE_options_str  += '<option value="SECTEUR 51">SECTEUR 51</option>';
+            NOM_SECETE_options_str  += '<option value="SECTEUR 52">SECTEUR 52</option>';
+            NOM_SECETE_options_str  += '<option value="SECTEUR 53">SECTEUR 53</option>';
+            NOM_SECETE_options_str  += '<option value="SECTEUR 54">SECTEUR 54</option>';
+            NOM_SECETE_options_str  += '<option value="SECTEUR 55">SECTEUR 55</option>';
+            NOM_SECETE_options_str  += '<option value="SECTEUR 6">SECTEUR 6</option>';
+            NOM_SECETE_options_str  += '<option value="SECTEUR 7">SECTEUR 7</option>';
+            NOM_SECETE_options_str  += '<option value="SECTEUR 8">SECTEUR 8</option>';
+            NOM_SECETE_options_str  += '<option value="SECTEUR 9">SECTEUR 9</option>';
+            NOM_SECETE_options_str  += '<option value="SECTEUR10">SECTEUR10</option>';
+            sel_NOM_SECETE.innerHTML = NOM_SECETE_options_str;
+            div_NOM_SECETE.appendChild(sel_NOM_SECETE);
+            var lab_NOM_SECETE = document.createElement('div');
+            lab_NOM_SECETE.innerHTML = 'NOM_SECETE';
+            lab_NOM_SECETE.className = 'filterlabel';
+            div_NOM_SECETE.appendChild(lab_NOM_SECETE);
+            var reset_NOM_SECETE = document.createElement('div');
+            reset_NOM_SECETE.innerHTML = 'clear filter';
+            reset_NOM_SECETE.className = 'filterlabel';
+            reset_NOM_SECETE.onclick = function() {
+                var options = document.getElementById("sel_NOM_SECETE").options;
+                for (var i=0; i < options.length; i++) {
+                    options[i].selected = false;
+                }
+                filterFunc();
+            };
+            div_NOM_SECETE.appendChild(reset_NOM_SECETE);
+        </script>
+    </body>
+</html>
